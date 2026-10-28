@@ -162,7 +162,7 @@ class ChargerPlatformEntity(Entity):
             _LOGGER.error("%s - %s: _check_hw_typ_supported: Cannot identify charger hardware type", self._charger_id, self._identifier)
             return False
 
-        v = str(hw_typ) in supported_hw_types
+        v = str(hw_typ).casefold() in [ supported_hw_type.casefold() for supported_hw_type in supported_hw_types ]
         _LOGGER.debug("%s - %s: _check_hw_typ_supported complete (%s in %s -> %s)", self._charger_id, self._identifier, hw_typ, supported_hw_types, v)
         return v
 
@@ -369,6 +369,8 @@ class ChargerPlatformEntity(Entity):
     async def async_local_poll(self) -> None:
         """Async: Poll the latest data and states from the entity."""
         try:
+            if self.hass is None or not self.enabled:
+                return None
             _LOGGER.debug("%s - %s: async_local_poll", self._charger_id, self._identifier)
             if self._source == 'attribute':
                 state = getattr(self._charger,self._identifier,self._default_state)
@@ -394,7 +396,7 @@ class ChargerPlatformEntity(Entity):
     async def async_local_push(self, state=None, initwait=False) -> None:
         """Async: Get the latest status from the entity after an update was pushed"""
         try:
-            if not self.enabled:
+            if self.hass is None or not self.enabled:
                 return None
             _LOGGER.debug("%s - %s: async_local_push", self._charger_id, self._identifier)
             if self._source == 'attribute':
