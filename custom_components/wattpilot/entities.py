@@ -22,6 +22,7 @@ from homeassistant.const import (
 )
 
 from .const import (
+    ATTR_ONLY_WRITE_INTERVAL,
     CONF_CONNECTION,
     DEFAULT_NAME,
     DOMAIN,
@@ -41,10 +42,6 @@ class ChargerPlatformEntity(Entity):
     # Attributes change with every update (e.g. per-phase voltages on Charging Power,
     # ~1/s while charging) and would create a new state_attributes row each time.
     _unrecorded_attributes = frozenset({MATCH_ALL})
-    # Even unrecorded, an attribute-only change still bumps last_updated and the recorder
-    # writes a states row: Charging Power pushes new voltages ~1/s while idle at 0 W.
-    # Attribute-only updates are therefore written at most once per interval (seconds).
-    _attr_only_write_interval = 60
     _last_write = None
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, entity_cfg, charger) -> None:
@@ -151,7 +148,8 @@ class ChargerPlatformEntity(Entity):
         else: v=False
         _LOGGER.debug("%s - %s: _check_variant_supported complete (%s=%s -> %s)", self._charger_id, self._identifier, variant, v_tst, v)
         return v
-
+        
+        
     def _check_hw_typ_supported(self):
         """Return if the charger hardware type supports this entity."""
         hw_typ_tst = self._entity_cfg.get("hw_typ", None)
@@ -376,7 +374,7 @@ class ChargerPlatformEntity(Entity):
         """Set the new state and write it, throttling writes where only attributes changed"""
         now = time.monotonic()
         if (state == getattr(self, self._state_attr, None) and self._last_write is not None
-                and now - self._last_write < self._attr_only_write_interval):
+                and now - self._last_write < ATTR_ONLY_WRITE_INTERVAL):
             return None
         setattr(self, self._state_attr, state)
         self._last_write = now
@@ -394,9 +392,9 @@ class ChargerPlatformEntity(Entity):
             elif self._source == 'namespacelist':
                 state = await async_GetChargerProp(self._charger,self._identifier,self._default_state)
                 state = state[int(self._namespace_id)]
-                _LOGGER.debug("%s - %s: async_local_poll namespace pre validate state of %s: %s", self._charger_id, self._identifier, self._attr_unique_id, state)
+                _LOGGER.debug("%s - %s: async_local_poll namespace pre validate state of %s: %s", self._charger_id, self._identifier, self._attr_unique_id, vars(state) | {"name": "***"} if self._identifier == "cards" and hasattr(state, "name") else state)
                 state = await self._async_update_validate_property(state)
-                _LOGGER.debug("%s - %s: async_local_poll namespace post validate state of %s: %s", self._charger_id, self._identifier, self._attr_unique_id, state)
+                _LOGGER.debug("%s - %s: async_local_poll namespace post validate state of %s: %s", self._charger_id, self._identifier, self._attr_unique_id, vars(state) | {"name": "***"} if self._identifier == "cards" and hasattr(state, "name") else state)
             elif self._source == 'property':
                 state = await async_GetChargerProp(self._charger,self._identifier,self._default_state)
                 state = await self._async_update_validate_property(state)
